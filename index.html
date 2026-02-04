@@ -1,0 +1,421 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Bang O Food Event Dashboard</title>
+    <!-- Add Favicon (Icon on Browser Tab) -->
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🍱</text></svg>">
+    <!-- Mobile Theme Color -->
+    <meta name="theme-color" content="#FF9A9E">
+    
+    <!-- Tailwind CSS for Styling -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;600;700&display=swap" rel="stylesheet">
+    <!-- FontAwesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- SheetJS for Excel Export -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.css"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+
+    <style>
+        body {
+            font-family: 'Sarabun', sans-serif;
+            background: linear-gradient(135deg, #FF9A9E 0%, #FECFEF 99%, #FECFEF 100%); 
+            /* Fallback or alternative vibrant gradient */
+            background: linear-gradient(120deg, #f6d365 0%, #fda085 100%);
+            min-height: 100vh;
+            color: #2d3748;
+        }
+
+        .glass-panel {
+            background: rgba(255, 255, 255, 0.85);
+            backdrop-filter: blur(10px);
+            border-radius: 16px;
+            border: 1px solid rgba(255, 255, 255, 0.5);
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+        }
+
+        .card-stat {
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+        .card-stat:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+        }
+
+        /* Print Settings for Landscape PDF */
+        @media print {
+            @page {
+                size: landscape;
+                margin: 1cm;
+            }
+            body {
+                background: white;
+                -webkit-print-color-adjust: exact;
+            }
+            .no-print {
+                display: none !important;
+            }
+            .glass-panel {
+                box-shadow: none;
+                border: 1px solid #ddd;
+            }
+            table {
+                width: 100%;
+                font-size: 12px;
+            }
+        }
+    </style>
+</head>
+<body class="p-4 md:p-8">
+
+    <!-- Header -->
+    <header class="mb-8 flex flex-col md:flex-row justify-between items-center glass-panel p-6">
+        <div class="flex items-center gap-4">
+            <div class="bg-orange-500 text-white p-3 rounded-full shadow-lg">
+                <i class="fa-solid fa-utensils text-2xl"></i>
+            </div>
+            <div>
+                <h1 class="text-2xl font-bold text-gray-800">Bang O Food Event</h1>
+                <p class="text-sm text-gray-600">Dashboard รายการอาหารและร้านค้า (Realtime)</p>
+            </div>
+        </div>
+        <div class="mt-4 md:mt-0 text-right">
+            <div id="last-update" class="text-xs text-gray-500 font-semibold">Loading...</div>
+            <div class="flex gap-2 mt-2 no-print">
+                <button onclick="window.print()" class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded shadow transition text-sm">
+                    <i class="fa-solid fa-print mr-2"></i> Print PDF
+                </button>
+                <button onclick="exportToExcel()" class="bg-green-600 hover:bg-green-700 text-white px-4 py-2 rounded shadow transition text-sm">
+                    <i class="fa-solid fa-file-excel mr-2"></i> Export Excel
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Metrics Cards -->
+    <section class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
+        <!-- Card 1: Total Shops (Col A) -->
+        <div class="glass-panel p-6 card-stat border-l-8 border-purple-500">
+            <div class="flex justify-between items-start">
+                <div>
+                    <p class="text-gray-500 text-sm font-semibold uppercase">จำนวนร้านค้าทั้งหมด</p>
+                    <h2 id="total-shops" class="text-4xl font-bold text-purple-700 mt-2">...</h2>
+                </div>
+                <div class="bg-purple-100 p-2 rounded-lg text-purple-600">
+                    <i class="fa-solid fa-store text-xl"></i>
+                </div>
+            </div>
+        </div>
+
+        <!-- Card 2: Shop Groups (Col B) -->
+        <div class="glass-panel p-6 card-stat border-l-8 border-pink-500">
+            <div class="flex justify-between items-start">
+                <div>
+                    <p class="text-gray-500 text-sm font-semibold uppercase">จำนวนกลุ่มร้านค้า</p>
+                    <h2 id="total-groups" class="text-4xl font-bold text-pink-700 mt-2">...</h2>
+                </div>
+                <div class="bg-pink-100 p-2 rounded-lg text-pink-600">
+                    <i class="fa-solid fa-layer-group text-xl"></i>
+                </div>
+            </div>
+        </div>
+
+        <!-- Card 3: Total Food Items (Col J) -->
+        <div class="glass-panel p-6 card-stat border-l-8 border-orange-500">
+            <div class="flex justify-between items-start">
+                <div>
+                    <p class="text-gray-500 text-sm font-semibold uppercase">รวมรายการอาหาร</p>
+                    <h2 id="total-items" class="text-4xl font-bold text-orange-700 mt-2">...</h2>
+                </div>
+                <div class="bg-orange-100 p-2 rounded-lg text-orange-600">
+                    <i class="fa-solid fa-bowl-food text-xl"></i>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Search & Filter Section -->
+    <section class="glass-panel p-6 mb-8 no-print">
+        <h3 class="text-lg font-bold text-gray-700 mb-4 border-b pb-2">
+            <i class="fa-solid fa-filter mr-2"></i>ค้นหาและกรองข้อมูล
+        </h3>
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <!-- Search Shop Name (Col F) -->
+            <div>
+                <label class="block text-sm font-medium text-gray-700 mb-1">ค้นหาชื่อร้านค้า</label>
+                <div class="relative">
+                    <span class="absolute inset-y-0 left-0 flex items-center pl-3 text-gray-400">
+                        <i class="fa-solid fa-search"></i>
+                    </span>
+                    <input type="text" id="search-shop" placeholder="พิมพ์ชื่อร้าน..." onkeyup="filterData()"
+                        class="w-full pl-10 pr-4 py-2 border rounded-lg focus:ring-2 focus:ring-orange-300 focus:outline-none border-gray-300">
+                </div>
+            </div>
+
+            <!-- Search Menu Name (Col E) -->
+            <div>
+                <label class="block text-sm font-medium text-gray-700 mb-1">ค้นหาชื่อรายการอาหาร</label>
+                <div class="relative">
+                    <span class="absolute inset-y-0 left-0 flex items-center pl-3 text-gray-400">
+                        <i class="fa-solid fa-utensils"></i>
+                    </span>
+                    <input type="text" id="search-menu" placeholder="พิมพ์ชื่อเมนู..." onkeyup="filterData()"
+                        class="w-full pl-10 pr-4 py-2 border rounded-lg focus:ring-2 focus:ring-orange-300 focus:outline-none border-gray-300">
+                </div>
+            </div>
+
+            <!-- Search Group (Col B) - Exact Match -->
+            <div>
+                <label class="block text-sm font-medium text-gray-700 mb-1">ค้นหากลุ่มร้านค้า (ตรงตัว)</label>
+                <div class="relative">
+                    <span class="absolute inset-y-0 left-0 flex items-center pl-3 text-gray-400">
+                        <i class="fa-solid fa-tag"></i>
+                    </span>
+                    <input type="text" id="search-group" placeholder="เช่น 30" onkeyup="filterData()"
+                        class="w-full pl-10 pr-4 py-2 border rounded-lg focus:ring-2 focus:ring-orange-300 focus:outline-none border-gray-300">
+                    <p class="text-xs text-red-500 mt-1">*ต้องตรงกันทุกตัวอักษร</p>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Data Grid -->
+    <section class="glass-panel p-6 overflow-hidden">
+        <div class="flex justify-between items-center mb-4">
+            <h3 class="text-lg font-bold text-gray-700">รายการอาหารทั้งหมด</h3>
+            <span id="row-count" class="text-sm bg-gray-200 px-3 py-1 rounded-full text-gray-600">แสดงทั้งหมด 0 รายการ</span>
+        </div>
+        
+        <div class="overflow-x-auto">
+            <table class="min-w-full bg-white rounded-lg overflow-hidden shadow-sm" id="food-table">
+                <thead class="bg-gray-800 text-white">
+                    <tr>
+                        <th class="py-3 px-4 text-left font-semibold text-sm">รายการอาหาร</th>
+                        <th class="py-3 px-4 text-left font-semibold text-sm w-24">เลขที่ร้าน</th>
+                        <th class="py-3 px-4 text-left font-semibold text-sm w-24">เลขกลุ่มร้าน</th>
+                        <th class="py-3 px-4 text-left font-semibold text-sm">ร้านค้า</th>
+                        <th class="py-3 px-4 text-right font-semibold text-sm w-32">ราคาขาย</th>
+                    </tr>
+                </thead>
+                <tbody class="text-gray-700 divide-y divide-gray-200" id="table-body">
+                    <tr>
+                        <td colspan="5" class="py-8 text-center text-gray-500">
+                            <i class="fa-solid fa-spinner fa-spin text-2xl mb-2"></i><br>กำลังโหลดข้อมูล...
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </section>
+
+    <!-- Script Logic -->
+    <script>
+        // CONFIGURATION
+        // Using the Google Sheet CSV export link for realtime data without requiring API Keys or OAuth for public sheets
+        const SHEET_ID = '14QTUCNvFWyzbsF0hjztptFbdhTDnSSCnyB22oX5VCtU';
+        const GID = '72304039';
+        const CSV_URL = `https://docs.google.com/spreadsheets/d/${SHEET_ID}/export?format=csv&gid=${GID}`;
+
+        // Column Index Mapping (Based on A=0, B=1, etc.)
+        const COL = {
+            SHOP_NO: 0,    // A
+            GROUP: 1,      // B
+            MENU: 4,       // E
+            SHOP_NAME: 5,  // F
+            PRICE: 7,      // H (Updated to Column H, Index 7)
+            TOTAL_ITEMS: 9 // J (Used for calculation)
+        };
+
+        let rawData = []; // Store original data
+
+        // Init
+        document.addEventListener('DOMContentLoaded', () => {
+            fetchData();
+        });
+
+        // Fetch Data Function
+        async function fetchData() {
+            try {
+                // Note: Direct fetching from Google Docs CSV works, but sometimes CORS can be tricky.
+                // If it fails, we might need a CORS proxy. Trying direct first.
+                const response = await fetch(CSV_URL);
+                if (!response.ok) throw new Error('Network response was not ok');
+                const csvText = await response.text();
+                
+                parseCSV(csvText);
+                document.getElementById('last-update').innerText = 'Last Update: ' + new Date().toLocaleTimeString();
+
+            } catch (error) {
+                console.error('Error fetching data:', error);
+                // Fallback attempt with CORS Proxy if direct fetch fails (Common in browser-only apps)
+                try {
+                    console.log('Attempting via CORS proxy...');
+                    const proxyUrl = 'https://api.allorigins.win/raw?url=' + encodeURIComponent(CSV_URL);
+                    const response = await fetch(proxyUrl);
+                    const csvText = await response.text();
+                    parseCSV(csvText);
+                    document.getElementById('last-update').innerText = 'Last Update: ' + new Date().toLocaleTimeString();
+                } catch (proxyError) {
+                    document.getElementById('table-body').innerHTML = `<tr><td colspan="5" class="text-center text-red-500 py-4">ไม่สามารถโหลดข้อมูลได้: ${error.message}</td></tr>`;
+                }
+            }
+        }
+
+        // CSV Parser (Handles quoted fields properly)
+        function parseCSV(text) {
+            const rows = [];
+            let currentRow = [];
+            let currentField = '';
+            let insideQuotes = false;
+
+            for (let i = 0; i < text.length; i++) {
+                const char = text[i];
+                const nextChar = text[i + 1];
+
+                if (char === '"') {
+                    if (insideQuotes && nextChar === '"') {
+                        currentField += '"';
+                        i++;
+                    } else {
+                        insideQuotes = !insideQuotes;
+                    }
+                } else if (char === ',' && !insideQuotes) {
+                    currentRow.push(currentField);
+                    currentField = '';
+                } else if ((char === '\r' || char === '\n') && !insideQuotes) {
+                    if (char === '\r' && nextChar === '\n') i++;
+                    currentRow.push(currentField);
+                    rows.push(currentRow);
+                    currentRow = [];
+                    currentField = '';
+                } else {
+                    currentField += char;
+                }
+            }
+            if (currentField || currentRow.length > 0) {
+                currentRow.push(currentField);
+                rows.push(currentRow);
+            }
+
+            // FILTER HEADER LOGIC:
+            // Instead of just slicing the first row, we filter out rows that contain header keywords.
+            // This is safer if the sheet has multiple header rows or empty top rows.
+            rawData = rows.filter(r => {
+                // 1. Must have data
+                if (r.length <= 1) return false;
+
+                // 2. Check for Header Keywords (Based on your image)
+                // Col E (Menu) = 'รายการอาหาร'
+                // Col A (ShopNo) = 'ลำดับ'
+                // Col F (ShopName) = 'ร้านค้า'
+                const menuVal = (r[COL.MENU] || '').trim();
+                const shopNoVal = (r[COL.SHOP_NO] || '').trim();
+                const shopNameVal = (r[COL.SHOP_NAME] || '').trim();
+
+                if (menuVal === 'รายการอาหาร' || shopNoVal === 'ลำดับ' || shopNoVal === 'เลขที่ร้านค้า' || shopNameVal === 'ร้านค้า' || shopNameVal === 'ชื่อร้านค้า') {
+                    return false; // Skip this row, it is a header
+                }
+
+                return true; // Keep this row
+            });
+            
+            calculateMetrics(rawData);
+            renderTable(rawData);
+        }
+
+        // Calculate Dashboard Metrics
+        function calculateMetrics(data) {
+            // 1. Total Shops (Unique Col A)
+            const shops = new Set(data.map(r => r[COL.SHOP_NO]).filter(Boolean));
+            document.getElementById('total-shops').innerText = shops.size;
+
+            // 2. Total Groups (Unique Col B)
+            const groups = new Set(data.map(r => r[COL.GROUP]).filter(Boolean));
+            document.getElementById('total-groups').innerText = groups.size;
+
+            // 3. Total Items (Sum/Count Col J)
+            let totalItems = 0;
+            let isNumeric = data.some(r => !isNaN(parseFloat(r[COL.TOTAL_ITEMS])));
+
+            if (isNumeric) {
+                totalItems = data.reduce((sum, r) => sum + (parseFloat(r[COL.TOTAL_ITEMS]) || 0), 0);
+            } else {
+                totalItems = data.filter(r => r[COL.TOTAL_ITEMS] && r[COL.TOTAL_ITEMS].trim() !== '').length;
+            }
+            
+            if (totalItems === 0) totalItems = data.length;
+
+            document.getElementById('total-items').innerText = totalItems.toLocaleString();
+        }
+
+        // Render Table
+        function renderTable(data) {
+            const tbody = document.getElementById('table-body');
+            tbody.innerHTML = '';
+
+            if (data.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="5" class="text-center py-4 text-gray-500">ไม่พบข้อมูล</td></tr>`;
+                document.getElementById('row-count').innerText = `แสดงทั้งหมด 0 รายการ`;
+                return;
+            }
+
+            let count = 0;
+            data.forEach((row, index) => {
+                // Ensure data exists for columns to prevent undefined
+                const menu = row[COL.MENU] || '-';
+                const shopNo = row[COL.SHOP_NO] || '-';
+                const group = row[COL.GROUP] || '-';
+                const shopName = row[COL.SHOP_NAME] || '-';
+                const price = row[COL.PRICE] || '-'; // Using Col H
+
+                const tr = document.createElement('tr');
+                tr.className = index % 2 === 0 ? 'bg-gray-50' : 'bg-white hover:bg-orange-50 transition-colors';
+                
+                tr.innerHTML = `
+                    <td class="py-3 px-4 border-b border-gray-100 font-medium text-gray-800">${menu}</td>
+                    <td class="py-3 px-4 border-b border-gray-100 text-sm"><span class="bg-gray-200 text-gray-700 px-2 py-1 rounded text-xs">${shopNo}</span></td>
+                    <td class="py-3 px-4 border-b border-gray-100 text-sm"><span class="bg-blue-100 text-blue-800 px-2 py-1 rounded text-xs">${group}</span></td>
+                    <td class="py-3 px-4 border-b border-gray-100 text-gray-600">${shopName}</td>
+                    <td class="py-3 px-4 border-b border-gray-100 text-right font-bold text-green-600">${price}</td>
+                `;
+                tbody.appendChild(tr);
+                count++;
+            });
+
+            document.getElementById('row-count').innerText = `แสดงทั้งหมด ${count} รายการ`;
+        }
+
+        // Filter Logic
+        function filterData() {
+            const shopQuery = document.getElementById('search-shop').value.toLowerCase();
+            const menuQuery = document.getElementById('search-menu').value.toLowerCase();
+            const groupQuery = document.getElementById('search-group').value.trim();
+
+            const filtered = rawData.filter(row => {
+                const shopName = (row[COL.SHOP_NAME] || '').toLowerCase();
+                const menuName = (row[COL.MENU] || '').toLowerCase();
+                const group = (row[COL.GROUP] || '').toString();
+
+                const matchShop = shopName.includes(shopQuery);
+                const matchMenu = menuName.includes(menuQuery);
+                const matchGroup = groupQuery === '' ? true : group === groupQuery;
+
+                return matchShop && matchMenu && matchGroup;
+            });
+
+            renderTable(filtered);
+        }
+
+        // Export to Excel/CSV
+        function exportToExcel() {
+            const table = document.getElementById('food-table');
+            const wb = XLSX.utils.table_to_book(table, {sheet: "Sheet1"});
+            XLSX.writeFile(wb, 'BangO_Food_Report.xlsx');
+        }
+
+    </script>
+</body>
+</html>
